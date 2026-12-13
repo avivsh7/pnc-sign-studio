@@ -1,0 +1,75 @@
+name: Build Windows EXE
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller
+
+      - name: Smoke test (headless)
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: python tests/smoke.py
+
+      - name: Build icon
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: python tools/make_icon.py
+
+      - name: Build EXE (PyInstaller)
+        run: >
+          pyinstaller --noconfirm --clean --onefile --windowed
+          --name PNC1100SignStudio
+          --icon installer/app.ico
+          --hidden-import win32print
+          --collect-submodules ezdxf
+          --exclude-module tkinter
+          main.py
+
+      - name: Install Inno Setup
+        run: choco install innosetup -y --no-progress
+
+      - name: Build installer
+        shell: pwsh
+        run: |
+          $ver = "1.0.${{ github.run_number }}"
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$ver" installer\setup.iss
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: PNC1100SignStudio-windows
+          path: |
+            dist/PNC1100SignStudio.exe
+            dist/PNC1100SignStudio-Setup.exe
+
+      - name: Publish release
+        if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: PNC-1100 Sign Studio 1.0.${{ github.run_number }}
+          make_latest: true
+          body: |
+            **PNC1100SignStudio-Setup.exe** – קובץ התקנה ל-Windows 10/11 (מומלץ).
+            **PNC1100SignStudio.exe** – גרסה ניידת, מריצים בלי התקנה.
+          files: |
+            dist/PNC1100SignStudio-Setup.exe
+            dist/PNC1100SignStudio.exe
