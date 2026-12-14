@@ -1,0 +1,9 @@
+LIBRARY PNC1100.DLL
+EXPORTS
+  DrvQueryDriverInfo
+  DrvEnableDriver
+  DrvDisableDriver
+  DrvDocumentPropertySheets
+  DrvDevicePropertySheets
+  DrvConvertDevMode
+  DrvDeviceCapabilities
